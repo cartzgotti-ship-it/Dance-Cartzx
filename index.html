@@ -1,0 +1,1467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dance Menu DUI - Interactive</title>
+    <style id="dui-styles">
+        :root {
+            --main-color: #ff0000;
+            --main-rgb: 255, 0, 0;
+            --back-color: #000000;
+            --back-rgb: 0, 0, 0;
+            --back-alpha: 0.85;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: transparent;
+            user-select: none;
+            font-family: sans-serif;
+        }
+
+        #menu-root {
+            color: white;
+            position: fixed;
+            top: 21.5vh;
+            left: 14.25vh;
+            width: 35vh;
+            z-index: 1000;
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+                        transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #menu-root.visible {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        #menu-root.hiding {
+            opacity: 0;
+            transform: scale(0.95);
+            pointer-events: none;
+        }
+
+        #menu-root.dragging {
+            transition: none !important;
+        }
+
+        #header-wrapper {
+            background-color: var(--back-color);
+            border-radius: 0.45vh;
+            overflow: hidden;
+            margin-bottom: 0.45vh;
+            cursor: grab;
+        }
+
+        #header-wrapper:active {
+            cursor: grabbing;
+        }
+
+        /* 100% raw & crisp banner without any overlay or tint */
+        #menu-banner {
+            position: relative;
+            width: 100%;
+            height: 10vh;
+            overflow: hidden;
+            background: transparent;
+        }
+
+        #banner-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            opacity: 1;
+            filter: none;
+            pointer-events: none;
+        }
+
+        #menu-tabs {
+            display: flex;
+            background-color: rgba(var(--back-rgb), 0.95);
+            cursor: pointer;
+        }
+
+        .tab-item {
+            flex: 1;
+            min-width: 0;
+            padding: 0.65vh 0.4vh;
+            font-size: 1.05vh;
+            text-align: center;
+            cursor: pointer;
+            color: rgba(255, 255, 255, 0.62);
+            background: transparent;
+            border-bottom-left-radius: 0.45vh;
+            border-bottom-right-radius: 0.45vh;
+            transition: 0.2s;
+            position: relative;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+        .tab-item:hover {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .tab-item::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to top, rgba(var(--main-rgb), 0.45) 0%, rgba(var(--main-rgb), 0.08) 85%, transparent 100%);
+            transform: scaleY(0);
+            transform-origin: bottom;
+            transition: 0.3s;
+            z-index: 0;
+        }
+
+        .tab-item.single {
+            min-width: 8.5vh;
+            flex-grow: 0;
+            padding: 0.65vh 1.1vh;
+            flex-basis: auto;
+        }
+
+        .tab-item.active {
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        .tab-item.active::before {
+            transform: scaleY(1);
+        }
+
+        #menu-container {
+            background-color: rgba(var(--back-rgb), var(--back-alpha));
+            border-radius: 0.45vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #menu-container.empty {
+            display: none;
+        }
+
+        #menu-items {
+            position: relative;
+            max-height: 27vh;
+            overflow: hidden;
+        }
+
+        #items-list {
+            position: relative;
+            transition: transform 0.18s ease-out;
+        }
+
+        .menu-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75vh 1vh;
+            font-size: 1.15vh;
+            border-radius: 0.2vh;
+            height: 3vh;
+            position: relative;
+            z-index: 1;
+            cursor: pointer;
+        }
+
+        .menu-item.separator {
+            justify-content: center;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.6);
+            padding: 0.75vh 1.2vh;
+            pointer-events: none;
+            cursor: default;
+        }
+
+        .name-container {
+            display: flex;
+            align-items: center;
+            gap: 0.85vh;
+            min-width: 0;
+        }
+
+        .name-container .name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .menu-item-icon {
+            width: 1.35vh;
+            height: 1.35vh;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: rgba(255, 255, 255, 0.85);
+        }
+
+        .menu-item-icon svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .separator-container {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            gap: 1vh;
+        }
+
+        .separator-bar {
+            flex: 1;
+            height: 0.25vh;
+            background-color: rgba(255, 255, 255, 0.65);
+            min-width: 2vh;
+            border-radius: 0.2vh;
+        }
+
+        .separator-text {
+            color: rgba(255, 255, 255, 0.85);
+            font-weight: 500;
+            white-space: nowrap;
+            padding: 0 0.5vh;
+        }
+
+        #selection-highlight {
+            position: absolute;
+            margin-top: 0.25vh;
+            left: 0.25vh;
+            right: 0.25vh;
+            height: 2.5vh;
+            background: linear-gradient(90deg, rgba(var(--main-rgb), 0.42) 0%, rgba(var(--main-rgb), 0.16) 100%);
+            border: 0.1vh solid rgba(var(--main-rgb), 0.65);
+            border-radius: 0.35vh;
+            z-index: 0;
+            pointer-events: none;
+            transition: top 0.16s ease-out;
+        }
+
+        .components-container {
+            display: flex;
+            gap: 0.8vh;
+            align-items: center;
+        }
+
+        .component {
+            display: flex;
+            align-items: center;
+            gap: 0.5vh;
+        }
+
+        .component .slider-component {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1vh;
+            text-align: center;
+        }
+
+        .component .slider-component span {
+            margin: 0 0.4vh;
+            min-width: 4.5vh;
+        }
+
+        .component .slider-component span::before {
+            content: '< ';
+            color: rgba(255, 255, 255, 0.55);
+        }
+
+        .component .slider-component span::after {
+            content: ' >';
+            color: rgba(255, 255, 255, 0.55);
+        }
+
+        .component .range-component {
+            position: relative;
+            width: 8.5vh;
+            height: 2vh;
+            display: flex;
+            align-items: center;
+        }
+
+        .component .range-value {
+            position: absolute;
+            top: -1.6vh;
+            left: 50%;
+            transform: translateX(-50%) scale(0);
+            background: #222;
+            color: #fff;
+            padding: 0.15vh 0.55vh;
+            border-radius: 0.25vh;
+            font-size: 1.05vh;
+            transition: transform 0.15s ease-out, opacity 0.15s ease-out;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .component .range-component:hover .range-value {
+            transform: translateX(-50%) scale(1);
+            opacity: 1;
+        }
+
+        .component .range-track {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 0.35vh;
+            background-color: rgba(255, 255, 255, 0.2);
+            border-radius: 0.2vh;
+            z-index: 1;
+        }
+
+        .component .range-fill {
+            position: absolute;
+            left: 0;
+            height: 0.35vh;
+            background-color: var(--main-color);
+            border-radius: 0.2vh;
+            z-index: 2;
+        }
+
+        .component input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 0.35vh;
+            background: transparent;
+            outline: none;
+            padding: 0;
+            margin: 0;
+            cursor: pointer;
+            position: relative;
+            z-index: 3;
+        }
+
+        .component input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 1.15vh;
+            height: 1.15vh;
+            background: #fff;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .component button {
+            background: rgba(255, 255, 255, 0.12);
+            border: 0.1vh solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 0.2vh 0.65vh;
+            border-radius: 0.25vh;
+            font-size: 1.05vh;
+            cursor: pointer;
+        }
+
+        .component input[type="checkbox"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background-color: #2b2b2b;
+            margin: 0;
+            width: 3.1vh;
+            height: 1.35vh;
+            border-radius: 1vh;
+            position: relative;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out;
+        }
+
+        .component input[type="checkbox"]::after {
+            content: '';
+            position: absolute;
+            top: 0.18vh;
+            left: 0.2vh;
+            width: 0.98vh;
+            height: 0.98vh;
+            background-color: #f0f0f0;
+            border-radius: 50%;
+            transition: left 0.2s ease-in-out;
+        }
+
+        .component input[type="checkbox"]:checked {
+            background-color: rgba(var(--main-rgb), 0.85);
+        }
+
+        .component input[type="checkbox"]:checked::after {
+            left: 1.9vh;
+        }
+
+        .submenu-arrow {
+            color: rgba(255, 255, 255, 0.55);
+            font-size: 1.1vh;
+        }
+
+        #menu-footer {
+            background-color: var(--back-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 0.4vh;
+            padding: 0.45vh 0.75vh;
+            font-size: 1.1vh;
+            color: rgba(255, 255, 255, 0.88);
+            margin-top: 0.45vh;
+            height: 2.3vh;
+        }
+
+        #footer-left {
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.65vh;
+            min-width: 0;
+        }
+
+        #footer-banner-badge {
+            position: relative;
+            width: 4.4vh;
+            height: 1.45vh;
+            border-radius: 0.15vh;
+            overflow: hidden;
+            flex-shrink: 0;
+            background: transparent;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #footer-banner-badge img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 1;
+            filter: none;
+        }
+
+        #footer-text {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: rgba(255, 255, 255, 0.85);
+        }
+
+        #footer-right {
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.88);
+            flex-shrink: 0;
+        }
+
+        #menu-scrollbar {
+            position: absolute;
+            left: -1vh;
+            top: 12.85vh;
+            width: 0.36vh;
+            height: 21vh;
+            transition: height 0.2s ease, opacity 0.2s ease;
+        }
+
+        #scrollbar-track {
+            width: 100%;
+            height: 100%;
+            background-color: rgba(var(--back-rgb), 0.9);
+            border-radius: 0.25vh;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #scrollbar-thumb {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background-color: var(--main-color);
+            border-radius: 0.25vh;
+            transition: top 0.15s ease-out, height 0.15s ease-out;
+            min-height: 2.2vh;
+        }
+
+        #tooltip-container {
+            position: fixed;
+            top: 21.5vh;
+            left: calc(14.25vh + 35vh + 0.5vh);
+            width: 21vh;
+            background-color: rgba(10, 10, 10, 0.96);
+            border-left: 0.25vh solid var(--main-color);
+            border-radius: 0.45vh;
+            padding: 0.65vh 0.9vh;
+            font-size: 1.1vh;
+            color: rgba(255, 255, 255, 0.9);
+            display: none;
+            z-index: 1001;
+        }
+
+        #tooltip-container.visible {
+            display: block;
+        }
+
+        #notification-container {
+            position: fixed;
+            top: 2vh;
+            right: 2vh;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8vh;
+            pointer-events: none;
+            width: 28vh;
+        }
+
+        .notification {
+            width: 100%;
+            background-color: rgba(var(--back-rgb), 0.9);
+            border-radius: 0.45vh;
+            padding: 0.9vh 1.1vh;
+            color: white;
+            position: relative;
+            overflow: hidden;
+            transform: translateX(110%);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .notification.show {
+            transform: translateX(0);
+            opacity: 1;
+        }
+
+        .notification-header {
+            font-weight: 600;
+            font-size: 1.2vh;
+            margin-bottom: 0.2vh;
+        }
+
+        .notification-message {
+            font-size: 1.05vh;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .notification-progress {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 0.25vh;
+        }
+
+        .notification-progress-bar {
+            height: 100%;
+            width: 100%;
+            background: var(--main-color);
+            transform-origin: left;
+            transition: transform linear;
+        }
+
+        #keybind-hint {
+            position: fixed;
+            bottom: 1.8vh;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.82);
+            border-left: 0.25vh solid var(--main-color);
+            border-right: 0.25vh solid var(--main-color);
+            border-radius: 0.4vh;
+            padding: 0.55vh 1.2vh;
+            color: rgba(255, 255, 255, 0.85);
+            font-size: 1.05vh;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <div id="menu-root" class="visible">
+        <div id="header-wrapper">
+            <div id="menu-banner">
+                <img id="banner-image" src="https://i.im.ge/QQ8mpPJ/okazaki.gif" alt="Menu Banner" />
+            </div>
+            <div id="menu-tabs"></div>
+        </div>
+
+        <div id="menu-container">
+            <div id="menu-items">
+                <div id="selection-highlight"></div>
+                <div id="items-list"></div>
+            </div>
+        </div>
+
+        <div id="menu-scrollbar">
+            <div id="scrollbar-track">
+                <div id="scrollbar-thumb"></div>
+            </div>
+        </div>
+
+        <div id="menu-footer">
+            <span id="footer-left">
+                <span id="footer-banner-badge">
+                    <img id="footer-banner-img" src="https://i.im.ge/QQ8mpPJ/okazaki.gif" alt="" />
+                </span>
+                <span id="footer-text">x</span>
+            </span>
+            <span id="footer-right">1/7</span>
+        </div>
+    </div>
+
+    <div id="tooltip-container"></div>
+    <div id="notification-container"></div>
+    <div id="keybind-hint">Drag Banner to Move • ↑/↓ Scroll • ←/→ Adjust • Q/E Tabs • Enter Select • Backspace Back • <span id="toggle-key-label">Insert</span> Toggle</div>
+
+    <script>
+        const lucideIconPaths = {
+            user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />',
+            users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><path d="M16 3.128a4 4 0 0 1 0 7.744" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><circle cx="9" cy="7" r="4" />',
+            swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" /><line x1="13" x2="19" y1="19" y2="13" /><line x1="16" x2="20" y1="16" y2="20" /><line x1="19" x2="21" y1="21" y2="19" /><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" /><line x1="5" x2="9" y1="14" y2="18" /><line x1="7" x2="4" y1="17" y2="20" /><line x1="3" x2="5" y1="19" y2="21" />',
+            car: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><path d="M9 17h6" /><circle cx="17" cy="17" r="2" />',
+            server: '<rect width="20" height="8" x="2" y="2" rx="2" ry="2" /><rect width="20" height="8" x="2" y="14" rx="2" ry="2" /><line x1="6" x2="6.01" y1="6" y2="6" /><line x1="6" x2="6.01" y1="18" y2="18" />',
+            folder: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" />',
+            settings: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+            keyboard: '<path d="M10 8h.01" /><path d="M12 12h.01" /><path d="M14 8h.01" /><path d="M16 12h.01" /><path d="M18 8h.01" /><path d="M6 8h.01" /><path d="M7 16h10" /><path d="M8 12h.01" /><rect width="20" height="16" x="2" y="4" rx="2" />'
+        };
+
+        function lucideIconSvg(name) {
+            const inner = lucideIconPaths[name];
+            return inner ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>` : '';
+        }
+
+        function hexToRgb(hex) {
+            hex = String(hex || '#ff0000').replace(/^#/, '');
+            if (hex.length === 3) hex = hex.split('').map((c) => c + c).join('');
+            const bigint = parseInt(hex, 16) || 0xff0000;
+            return { r: (bigint >> 16) & 255, g: (bigint >> 8) & 255, b: bigint & 255 };
+        }
+
+        const MENU_TREE = {
+            root: {
+                tabs: [
+                    {
+                        label: 'Main Menu',
+                        options: [
+                            { name: 'Self', id: 'self', navIcon: 'user', submenu: 'self', desc: 'Player health, armor, movement, and noclip options.' },
+                            { name: 'Online', id: 'online', navIcon: 'users', submenu: 'online', desc: 'Connected players list and remote actions.' },
+                            { name: 'Weapon', id: 'weapon', navIcon: 'swords', submenu: 'weapon', desc: 'Aimbot, triggerbot, no recoil, and ammo mods.' },
+                            { name: 'Vehicle', id: 'vehicle', navIcon: 'car', submenu: 'vehicle', desc: 'Vehicle spawner, repair, boost, and godmode.' },
+                            { name: 'Exploits', id: 'exploits', navIcon: 'server', submenu: 'exploits', desc: 'Server triggers, freecam, and object tools.' },
+                            { name: 'Miscellaneous', id: 'miscellaneous', navIcon: 'folder', submenu: 'miscellaneous', desc: 'World time, weather, HUD toggles, and utilities.' },
+                            { name: 'Settings', id: 'settings', navIcon: 'settings', submenu: 'settings', desc: 'Customize menu keybind, theme color, and position.' }
+                        ]
+                    }
+                ]
+            },
+            self: {
+                tabs: [
+                    {
+                        label: 'Self',
+                        options: [
+                            { name: 'Godmode', id: 'godmode', checkbox: { checked: false }, desc: 'Make your character invincible to damage.' },
+                            { name: 'Semi-Godmode', id: 'semigod', checkbox: { checked: true }, desc: 'Auto-regenerates health when taking hits.' },
+                            { name: 'NoClip', id: 'noclip', checkbox: { checked: false }, desc: 'Fly freely through walls and terrain.' },
+                            { name: 'NoClip Speed', id: 'noclip_speed', range: { min: 1, max: 20, step: 1, value: 5 }, desc: 'Adjust flight speed while NoClip is active.' },
+                            { name: 'Run Speed', id: 'run_speed', range: { min: 1, max: 5, step: 0.5, value: 1 }, desc: 'Multiply sprint movement speed.' },
+                            { name: 'Super Jump', id: 'super_jump', checkbox: { checked: false }, desc: 'Jump higher than normal.' },
+                            { name: 'Infinite Stamina', id: 'inf_stamina', checkbox: { checked: true }, desc: 'Never run out of sprint stamina.' },
+                            { name: 'Invisible', id: 'invisible', checkbox: { checked: false }, desc: 'Hide your ped model locally/networked.' },
+                            { name: 'Heal Player', id: 'heal', button: { label: 'Execute' }, desc: 'Restore health to 100%.' },
+                            { name: 'Refill Armor', id: 'armor', button: { label: 'Execute' }, desc: 'Set body armor to 100%.' },
+                            { name: 'Revive Self', id: 'revive', button: { label: 'Execute' }, desc: 'Revive character immediately.' }
+                        ]
+                    },
+                    {
+                        label: 'Utility',
+                        options: [
+                            { name: 'Teleport to Waypoint', id: 'tp_wp', button: { label: 'Teleport' }, desc: 'Warp to active map marker.' },
+                            { name: 'No Ragdoll', id: 'no_ragdoll', checkbox: { checked: true }, desc: 'Prevent falling or getting knocked down.' },
+                            { name: 'Clean Clothes', id: 'clean_ped', button: { label: 'Clean' }, desc: 'Remove blood and dirt decals.' }
+                        ]
+                    },
+                    {
+                        label: 'Appearance',
+                        options: [
+                            {
+                                name: 'Ped Preset',
+                                id: 'ped_preset',
+                                slider: {
+                                    value: 1,
+                                    options: [
+                                        { value: 1, label: 'Default' },
+                                        { value: 2, label: 'Tactical' },
+                                        { value: 3, label: 'Suit' },
+                                        { value: 4, label: 'Biker' }
+                                    ]
+                                },
+                                desc: 'Switch character outfit presets.'
+                            },
+                            { name: 'Randomize Outfit', id: 'rand_outfit', button: { label: 'Apply' }, desc: 'Apply random clothing components.' }
+                        ]
+                    }
+                ]
+            },
+            online: {
+                tabs: [
+                    {
+                        label: 'Players',
+                        options: [
+                            { name: '[1] Player_One', id: 'p1', desc: 'ID: 1 | Ping: 24ms | Distance: 18m' },
+                            { name: '[2] DriftKing_PH', id: 'p2', desc: 'ID: 2 | Ping: 32ms | Distance: 64m' },
+                            { name: '[3] NightHawk', id: 'p3', desc: 'ID: 3 | Ping: 41ms | Distance: 142m' },
+                            { name: '[4] ShadowV', id: 'p4', desc: 'ID: 4 | Ping: 19ms | Distance: 210m' }
+                        ]
+                    },
+                    {
+                        label: 'Actions',
+                        options: [
+                            { name: 'Spectate Target', id: 'spectate', checkbox: { checked: false }, desc: 'Watch selected player camera.' },
+                            { name: 'Teleport to Player', id: 'tp_player', button: { label: 'Teleport' }, desc: 'Warp beside selected player.' },
+                            { name: 'Clone Outfit', id: 'clone_outfit', button: { label: 'Clone' }, desc: 'Copy target player appearance.' }
+                        ]
+                    }
+                ]
+            },
+            weapon: {
+                tabs: [
+                    {
+                        label: 'Combat',
+                        options: [
+                            { name: 'Aimbot', id: 'aimbot', checkbox: { checked: false }, desc: 'Smoothly lock onto targets inside FOV.' },
+                            { name: 'Aimbot FOV', id: 'aim_fov', range: { min: 10, max: 360, step: 5, value: 90 }, desc: 'Target lock circle radius.' },
+                            { name: 'Smoothness', id: 'aim_smooth', range: { min: 1, max: 20, step: 1, value: 6 }, desc: 'Lower = snappier, Higher = smoother.' },
+                            { name: 'No Recoil', id: 'no_recoil', checkbox: { checked: true }, desc: 'Eliminate weapon kickback.' },
+                            { name: 'No Spread', id: 'no_spread', checkbox: { checked: true }, desc: 'Pinpoint bullet accuracy.' },
+                            { name: 'Infinite Ammo', id: 'inf_ammo', checkbox: { checked: false }, desc: 'Never run out of bullets.' },
+                            { name: 'Rapid Fire', id: 'rapid_fire', checkbox: { checked: false }, desc: 'Increase weapon firing rate.' }
+                        ]
+                    },
+                    {
+                        label: 'Spawner',
+                        options: [
+                            { name: 'Give All Weapons', id: 'give_all', button: { label: 'Give' }, desc: 'Equip full weapon arsenal.' },
+                            { name: 'Refill All Ammo', id: 'refill_ammo', button: { label: 'Refill' }, desc: 'Max out ammo for all weapons.' }
+                        ]
+                    }
+                ]
+            },
+            vehicle: {
+                tabs: [
+                    {
+                        label: 'Vehicle Mods',
+                        options: [
+                            { name: 'Vehicle Godmode', id: 'veh_god', checkbox: { checked: false }, desc: 'Prevent engine and body damage.' },
+                            { name: 'Horn Boost', id: 'horn_boost', checkbox: { checked: false }, desc: 'Hold horn to boost forward.' },
+                            { name: 'Engine Multiplier', id: 'veh_power', range: { min: 1, max: 10, step: 0.5, value: 1 }, desc: 'Increase vehicle acceleration.' },
+                            { name: 'Seatbelt', id: 'seatbelt', checkbox: { checked: true }, desc: 'Prevent flying through windshield.' },
+                            { name: 'Repair Vehicle', id: 'veh_repair', button: { label: 'Repair' }, desc: 'Fix engine & body instantly.' },
+                            { name: 'Flip Upright', id: 'veh_flip', button: { label: 'Flip' }, desc: 'Set vehicle upright on wheels.' }
+                        ]
+                    },
+                    {
+                        label: 'Spawner',
+                        options: [
+                            {
+                                name: 'Spawn Model',
+                                id: 'veh_model',
+                                slider: {
+                                    value: 1,
+                                    options: [
+                                        { value: 1, label: 'T20' },
+                                        { value: 2, label: 'Zentorno' },
+                                        { value: 3, label: 'Elegy RH8' },
+                                        { value: 4, label: 'Bati 801' }
+                                    ]
+                                },
+                                desc: 'Choose vehicle model to spawn.'
+                            },
+                            { name: 'Spawn Selected', id: 'spawn_veh', button: { label: 'Spawn' }, desc: 'Spawn chosen vehicle in front.' }
+                        ]
+                    }
+                ]
+            },
+            exploits: {
+                tabs: [
+                    {
+                        label: 'Exploits',
+                        options: [
+                            { name: 'Freecam', id: 'freecam', checkbox: { checked: false }, desc: 'Detach camera and scout area.' },
+                            { name: 'ESP Box', id: 'esp_box', checkbox: { checked: false }, desc: 'Render 2D bounding boxes on players.' },
+                            { name: 'ESP Skeleton', id: 'esp_skel', checkbox: { checked: false }, desc: 'Render bone lines on players.' },
+                            { name: 'ESP Distance', id: 'esp_dist', range: { min: 50, max: 1000, step: 50, value: 300 }, desc: 'Max ESP render distance.' }
+                        ]
+                    }
+                ]
+            },
+            miscellaneous: {
+                tabs: [
+                    {
+                        label: 'World & HUD',
+                        options: [
+                            {
+                                name: 'Weather',
+                                id: 'weather',
+                                slider: {
+                                    value: 1,
+                                    options: [
+                                        { value: 1, label: 'Clear' },
+                                        { value: 2, label: 'Extra Sunny' },
+                                        { value: 3, label: 'Rain' },
+                                        { value: 4, label: 'Thunder' }
+                                    ]
+                                },
+                                desc: 'Override local client weather.'
+                            },
+                            { name: 'Time Hour', id: 'time_hour', range: { min: 0, max: 23, step: 1, value: 12 }, desc: 'Set local clock hour.' },
+                            { name: 'Crosshair', id: 'crosshair', checkbox: { checked: false }, desc: 'Show center screen crosshair.' }
+                        ]
+                    }
+                ]
+            },
+            settings: {
+                tabs: [
+                    {
+                        label: 'Menu Settings',
+                        options: [
+                            { name: 'Menu Keybind', id: 'menu_keybind', navIcon: 'keyboard', button: { label: 'Insert' }, desc: 'Press Enter then press any key to rebind toggle key.' },
+                            {
+                                name: 'Accent Color',
+                                id: 'accent_color',
+                                slider: {
+                                    value: 1,
+                                    options: [
+                                        { value: 1, label: 'Red (#FF0000)' },
+                                        { value: 2, label: 'Crimson (#DC143C)' },
+                                        { value: 3, label: 'Cyan (#00E5FF)' },
+                                        { value: 4, label: 'Purple (#A855F7)' },
+                                        { value: 5, label: 'Emerald (#10B981)' }
+                                    ]
+                                },
+                                desc: 'Change primary theme accent color.'
+                            },
+                            { name: 'Show Tooltips', id: 'show_tooltips', checkbox: { checked: true }, desc: 'Display description panel beside menu.' },
+                            { name: 'Reset Position', id: 'reset_pos', button: { label: 'Reset' }, desc: 'Snap menu back to default screen position.' }
+                        ]
+                    }
+                ]
+            }
+        };
+
+        const ACCENT_MAP = {
+            1: '#ff0000',
+            2: '#dc143c',
+            3: '#00e5ff',
+            4: '#a855f7',
+            5: '#10b981'
+        };
+
+        const menuRoot = document.getElementById('menu-root');
+        const headerWrapper = document.getElementById('header-wrapper');
+        const menuContainer = document.getElementById('menu-container');
+        const menuScrollbar = document.getElementById('menu-scrollbar');
+        const scrollbarThumb = document.getElementById('scrollbar-thumb');
+        const tabsContainer = document.getElementById('menu-tabs');
+        const itemsList = document.getElementById('items-list');
+        const selectionHighlight = document.getElementById('selection-highlight');
+        const footerRight = document.getElementById('footer-right');
+        const footerText = document.getElementById('footer-text');
+        const tooltipContainer = document.getElementById('tooltip-container');
+
+        let menuVisible = true;
+        let toggleKeyCode = 'Insert';
+        let listeningForKeybind = false;
+        let showTooltipsEnabled = true;
+
+        let navStack = ['root'];
+        let currentTabIndex = 0;
+        let currentSelectionIndex = 0;
+        let menuConfig = [];
+        let scrollOffset = 0;
+
+        function emitDuiEvent(action, payload = {}) {
+            try {
+                if (typeof window.onDuiAction === 'function') {
+                    window.onDuiAction(action, payload);
+                }
+                window.postMessage({ source: 'dance-dui', action, ...payload }, '*');
+            } catch (e) {}
+        }
+
+        function showNotification(header, message, duration = 2600) {
+            const nc = document.getElementById('notification-container');
+            const n = document.createElement('div');
+            n.className = 'notification';
+            n.innerHTML = `
+                <div class="notification-header">${header}</div>
+                <div class="notification-message">${message}</div>
+                <div class="notification-progress">
+                    <div class="notification-progress-bar" style="transition-duration:${duration}ms"></div>
+                </div>
+            `;
+            nc.appendChild(n);
+            void n.offsetHeight;
+            requestAnimationFrame(() => {
+                n.classList.add('show');
+                requestAnimationFrame(() => {
+                    n.querySelector('.notification-progress-bar').style.transform = 'scaleX(0)';
+                });
+            });
+            setTimeout(() => {
+                n.classList.remove('show');
+                setTimeout(() => n.remove(), 300);
+            }, duration);
+        }
+
+        function updateTooltipPosition() {
+            const rect = menuRoot.getBoundingClientRect();
+            tooltipContainer.style.top = `${rect.top}px`;
+            tooltipContainer.style.left = `${rect.right + 8}px`;
+        }
+
+        function renderTooltipForCurrent() {
+            const item = menuConfig[currentSelectionIndex];
+            if (!menuVisible || !showTooltipsEnabled || !item || !item.desc) {
+                tooltipContainer.classList.remove('visible');
+                return;
+            }
+            updateTooltipPosition();
+            tooltipContainer.textContent = item.desc;
+            tooltipContainer.classList.add('visible');
+        }
+
+        function updateScrollbar(itemElements) {
+            const totalItems = itemElements.length;
+            const visibleCount = Math.min(totalItems, 9);
+
+            if (totalItems === 0) {
+                menuScrollbar.style.height = '18vh';
+                scrollbarThumb.style.height = '2.2vh';
+                scrollbarThumb.style.top = '0px';
+                return;
+            }
+
+            const barHeightVh = Math.max(4.5, visibleCount * 3);
+            menuScrollbar.style.height = `${barHeightVh}vh`;
+
+            const trackPx = menuScrollbar.clientHeight || 180;
+            const thumbPx = Math.max(20, (visibleCount / totalItems) * trackPx);
+            const maxTop = Math.max(0, trackPx - thumbPx);
+            const ratio = totalItems > 1 ? currentSelectionIndex / (totalItems - 1) : 0;
+
+            scrollbarThumb.style.height = `${thumbPx}px`;
+            scrollbarThumb.style.top = `${ratio * maxTop}px`;
+        }
+
+        window.updateFooterInfo = function() {
+            let totalOptions = 0;
+            for (let i = 0; i < menuConfig.length; i++) {
+                if (!menuConfig[i].separator) totalOptions++;
+            }
+            if (totalOptions === 0) {
+                footerRight.textContent = '0/0';
+                return;
+            }
+            let currentOptionNumber = 0;
+            for (let i = 0; i <= currentSelectionIndex && i < menuConfig.length; i++) {
+                if (!menuConfig[i].separator) currentOptionNumber++;
+            }
+            footerRight.textContent = `${Math.max(1, currentOptionNumber)}/${totalOptions}`;
+        };
+
+        window.buildItemsForTab = function(options) {
+            itemsList.innerHTML = '';
+
+            if (!options || options.length === 0) {
+                menuContainer.classList.add('empty');
+                window.updateFooterInfo();
+                updateScrollbar([]);
+                return;
+            }
+
+            menuContainer.classList.remove('empty');
+
+            options.forEach((option, index) => {
+                const item = document.createElement('div');
+                item.className = 'menu-item';
+                item.dataset.index = index;
+
+                if (option.separator) {
+                    item.classList.add('separator');
+                    item.innerHTML = `<div class="separator-container"><div class="separator-bar"></div><div class="separator-text">${option.name || ''}</div><div class="separator-bar"></div></div>`;
+                } else {
+                    const nameContainer = document.createElement('div');
+                    nameContainer.className = 'name-container';
+
+                    if (option.navIcon) {
+                        const iconSpan = document.createElement('span');
+                        iconSpan.className = 'menu-item-icon';
+                        iconSpan.innerHTML = lucideIconSvg(option.navIcon);
+                        nameContainer.appendChild(iconSpan);
+                    }
+
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'name';
+                    nameSpan.textContent = option.name || '';
+                    nameContainer.appendChild(nameSpan);
+                    item.appendChild(nameContainer);
+
+                    const componentsContainer = document.createElement('div');
+                    componentsContainer.className = 'components-container';
+
+                    if (option.range) {
+                        const rangeWrap = document.createElement('div');
+                        rangeWrap.className = 'range-component';
+                        const percent = ((option.range.value - option.range.min) / ((option.range.max - option.range.min) || 1)) * 100;
+                        rangeWrap.innerHTML = `
+                            <div class="range-value">${option.range.value}</div>
+                            <div class="range-track"></div>
+                            <div class="range-fill" style="width:${percent}%"></div>
+                            <input type="range" min="${option.range.min}" max="${option.range.max}" step="${option.range.step}" value="${option.range.value}" />
+                        `;
+                        const input = rangeWrap.querySelector('input');
+                        input.addEventListener('input', (e) => {
+                            e.stopPropagation();
+                            setRangeValue(index, parseFloat(input.value));
+                        });
+                        componentsContainer.appendChild(rangeWrap);
+                    }
+
+                    if (option.slider) {
+                        const sliderWrap = document.createElement('div');
+                        sliderWrap.className = 'slider-component';
+                        const currentOpt = option.slider.options.find((o) => o.value === option.slider.value);
+                        sliderWrap.innerHTML = `<span>${currentOpt ? currentOpt.label : ''}</span>`;
+                        sliderWrap.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            stepSlider(index, 1);
+                        });
+                        componentsContainer.appendChild(sliderWrap);
+                    }
+
+                    if (option.checkbox) {
+                        const cb = document.createElement('input');
+                        cb.type = 'checkbox';
+                        cb.checked = !!option.checkbox.checked;
+                        cb.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            toggleCheckbox(index, cb.checked);
+                        });
+                        componentsContainer.appendChild(cb);
+                    }
+
+                    if (option.button) {
+                        const btn = document.createElement('button');
+                        btn.textContent = option.button.label || 'Select';
+                        btn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            window.updateSelection(index);
+                            activateCurrentItem();
+                        });
+                        componentsContainer.appendChild(btn);
+                    }
+
+                    if (option.submenu) {
+                        const arrow = document.createElement('span');
+                        arrow.className = 'submenu-arrow';
+                        arrow.textContent = '›';
+                        componentsContainer.appendChild(arrow);
+                    }
+
+                    item.appendChild(componentsContainer);
+
+                    item.addEventListener('mouseenter', () => {
+                        if (currentSelectionIndex !== index) {
+                            window.updateSelection(index);
+                        }
+                    });
+
+                    item.addEventListener('click', () => {
+                        window.updateSelection(index);
+                        activateCurrentItem();
+                    });
+                }
+
+                itemsList.appendChild(item);
+            });
+        };
+
+        window.updateSelection = function(selectionIndex) {
+            if (!menuConfig || menuConfig.length === 0) {
+                currentSelectionIndex = 0;
+                selectionHighlight.style.display = 'none';
+                window.updateFooterInfo();
+                updateScrollbar([]);
+                renderTooltipForCurrent();
+                return;
+            }
+
+            currentSelectionIndex = Math.max(0, Math.min(selectionIndex, menuConfig.length - 1));
+
+            requestAnimationFrame(() => {
+                const itemElements = itemsList.querySelectorAll('.menu-item');
+                if (itemElements.length === 0) return;
+
+                selectionHighlight.style.display = 'block';
+                const menuItemsContainer = document.getElementById('menu-items');
+                const selectedElement = itemElements[currentSelectionIndex];
+                const itemHeightPx = selectedElement.offsetHeight || 28;
+                const containerHeightPx = menuItemsContainer.clientHeight || 252;
+                const selectedTop = selectedElement.offsetTop;
+                const selectedBottom = selectedTop + itemHeightPx;
+
+                if (selectedTop < scrollOffset) {
+                    scrollOffset = selectedTop;
+                } else if (selectedBottom > scrollOffset + containerHeightPx) {
+                    scrollOffset = selectedBottom - containerHeightPx;
+                }
+
+                const lastEl = itemElements[itemElements.length - 1];
+                const maxScroll = Math.max(0, (lastEl.offsetTop + lastEl.offsetHeight) - containerHeightPx);
+                scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+
+                itemsList.style.transform = `translateY(-${scrollOffset}px)`;
+                selectionHighlight.style.top = `${selectedTop - scrollOffset}px`;
+                window.updateFooterInfo();
+                updateScrollbar(itemElements);
+                renderTooltipForCurrent();
+            });
+        };
+
+        function moveSelection(delta) {
+            if (!menuConfig.length) return;
+            let next = currentSelectionIndex;
+            for (let step = 0; step < menuConfig.length; step++) {
+                next = (next + delta + menuConfig.length) % menuConfig.length;
+                if (!menuConfig[next].separator) break;
+            }
+            window.updateSelection(next);
+        }
+
+        function setRangeValue(index, newValue) {
+            const opt = menuConfig[index];
+            if (!opt || !opt.range) return;
+            const clamped = Math.max(opt.range.min, Math.min(opt.range.max, Number(newValue.toFixed(2))));
+            opt.range.value = clamped;
+
+            const itemEl = itemsList.querySelector(`.menu-item[data-index="${index}"]`);
+            if (itemEl) {
+                const input = itemEl.querySelector('input[type="range"]');
+                const fill = itemEl.querySelector('.range-fill');
+                const label = itemEl.querySelector('.range-value');
+                const percent = ((clamped - opt.range.min) / ((opt.range.max - opt.range.min) || 1)) * 100;
+                if (input) input.value = clamped;
+                if (fill) fill.style.width = `${percent}%`;
+                if (label) label.textContent = clamped;
+            }
+            emitDuiEvent('range', { id: opt.id, value: clamped });
+        }
+
+        function stepSlider(index, dir) {
+            const opt = menuConfig[index];
+            if (!opt || !opt.slider) return;
+            const opts = opt.slider.options;
+            const curIdx = opts.findIndex((o) => o.value === opt.slider.value);
+            const nextIdx = (curIdx + dir + opts.length) % opts.length;
+            opt.slider.value = opts[nextIdx].value;
+
+            const span = itemsList.querySelector(`.menu-item[data-index="${index}"] .slider-component span`);
+            if (span) span.textContent = opts[nextIdx].label;
+
+            if (opt.id === 'accent_color') {
+                window.updateMenuColors({ mainColor: ACCENT_MAP[opt.slider.value] || '#ff0000' });
+            }
+            emitDuiEvent('slider', { id: opt.id, value: opt.slider.value, label: opts[nextIdx].label });
+        }
+
+        function toggleCheckbox(index, forcedState) {
+            const opt = menuConfig[index];
+            if (!opt || !opt.checkbox) return;
+            opt.checkbox.checked = forcedState !== undefined ? forcedState : !opt.checkbox.checked;
+            const cb = itemsList.querySelector(`.menu-item[data-index="${index}"] input[type="checkbox"]`);
+            if (cb) cb.checked = opt.checkbox.checked;
+
+            if (opt.id === 'show_tooltips') {
+                showTooltipsEnabled = opt.checkbox.checked;
+                renderTooltipForCurrent();
+            }
+
+            showNotification(opt.name, opt.checkbox.checked ? 'Enabled' : 'Disabled', 1800);
+            emitDuiEvent('checkbox', { id: opt.id, checked: opt.checkbox.checked });
+        }
+
+        function activateCurrentItem() {
+            const opt = menuConfig[currentSelectionIndex];
+            if (!opt || opt.separator) return;
+
+            if (opt.submenu && MENU_TREE[opt.submenu]) {
+                navStack.push(opt.submenu);
+                loadMenuNode(opt.submenu, 0);
+                return;
+            }
+
+            if (opt.checkbox) {
+                toggleCheckbox(currentSelectionIndex);
+                return;
+            }
+
+            if (opt.slider) {
+                stepSlider(currentSelectionIndex, 1);
+                return;
+            }
+
+            if (opt.id === 'menu_keybind') {
+                listeningForKeybind = true;
+                const btn = itemsList.querySelector(`.menu-item[data-index="${currentSelectionIndex}"] button`);
+                if (btn) btn.textContent = 'Press any key...';
+                showNotification('Keybind', 'Press any keyboard key to bind menu toggle.', 2500);
+                return;
+            }
+
+            if (opt.id === 'reset_pos') {
+                menuRoot.style.top = '21.5vh';
+                menuRoot.style.left = '14.25vh';
+                localStorage.removeItem('dance_menu_pos');
+                updateTooltipPosition();
+                showNotification('Settings', 'Menu position reset to default.', 2000);
+                return;
+            }
+
+            if (opt.button) {
+                showNotification(opt.name, `${opt.button.label} triggered.`, 2000);
+                emitDuiEvent('button', { id: opt.id });
+            }
+        }
+
+        function goBackMenu() {
+            if (navStack.length > 1) {
+                navStack.pop();
+                const prevKey = navStack[navStack.length - 1];
+                loadMenuNode(prevKey, 0);
+            } else {
+                toggleMenuVisibility(false);
+            }
+        }
+
+        function loadMenuNode(nodeKey, tabIdx = 0) {
+            const node = MENU_TREE[nodeKey] || MENU_TREE.root;
+            const tabs = node.tabs || [];
+            tabsContainer.innerHTML = '';
+
+            tabs.forEach((tab, idx) => {
+                const tabEl = document.createElement('div');
+                tabEl.className = 'tab-item';
+                if (tabs.length === 1) tabEl.classList.add('single');
+                if (idx === tabIdx) tabEl.classList.add('active');
+                tabEl.textContent = tab.label;
+                tabEl.addEventListener('click', () => switchTab(idx));
+                tabsContainer.appendChild(tabEl);
+            });
+
+            switchTab(tabIdx);
+        }
+
+        function switchTab(tabIdx) {
+            const nodeKey = navStack[navStack.length - 1];
+            const node = MENU_TREE[nodeKey] || MENU_TREE.root;
+            const tabs = node.tabs || [];
+            if (!tabs.length) return;
+
+            currentTabIndex = (tabIdx + tabs.length) % tabs.length;
+            Array.from(tabsContainer.children).forEach((el, idx) => {
+                el.classList.toggle('active', idx === currentTabIndex);
+            });
+
+            menuConfig = tabs[currentTabIndex].options || [];
+            scrollOffset = 0;
+            itemsList.style.transform = 'translateY(0px)';
+            window.buildItemsForTab(menuConfig);
+
+            let firstValid = 0;
+            for (let i = 0; i < menuConfig.length; i++) {
+                if (!menuConfig[i].separator) {
+                    firstValid = i;
+                    break;
+                }
+            }
+            window.updateSelection(firstValid);
+        }
+
+        function toggleMenuVisibility(forceState) {
+            menuVisible = forceState !== undefined ? forceState : !menuVisible;
+            if (menuVisible) {
+                menuRoot.classList.remove('hiding');
+                menuRoot.classList.add('visible');
+                renderTooltipForCurrent();
+            } else {
+                menuRoot.classList.remove('visible');
+                menuRoot.classList.add('hiding');
+                tooltipContainer.classList.remove('visible');
+            }
+            emitDuiEvent('visibility', { visible: menuVisible });
+        }
+
+        (function initDraggableMenu() {
+            let isDragging = false;
+            let startX = 0;
+            let startY = 0;
+            let origLeft = 0;
+            let origTop = 0;
+
+            const savedPos = localStorage.getItem('dance_menu_pos');
+            if (savedPos) {
+                try {
+                    const { left, top } = JSON.parse(savedPos);
+                    menuRoot.style.left = `${left}px`;
+                    menuRoot.style.top = `${top}px`;
+                } catch (e) {}
+            }
+
+            headerWrapper.addEventListener('mousedown', (e) => {
+                if (e.target.closest('.tab-item')) return;
+                isDragging = true;
+                menuRoot.classList.add('dragging');
+                const rect = menuRoot.getBoundingClientRect();
+                startX = e.clientX;
+                startY = e.clientY;
+                origLeft = rect.left;
+                origTop = rect.top;
+                e.preventDefault();
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - startX;
+                const dy = e.clientY - startY;
+                const maxLeft = window.innerWidth - menuRoot.offsetWidth;
+                const maxTop = window.innerHeight - menuRoot.offsetHeight;
+                const nextLeft = Math.max(0, Math.min(origLeft + dx, maxLeft));
+                const nextTop = Math.max(0, Math.min(origTop + dy, maxTop));
+                menuRoot.style.left = `${nextLeft}px`;
+                menuRoot.style.top = `${nextTop}px`;
+                updateTooltipPosition();
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (!isDragging) return;
+                isDragging = false;
+                menuRoot.classList.remove('dragging');
+                const rect = menuRoot.getBoundingClientRect();
+                localStorage.setItem('dance_menu_pos', JSON.stringify({ left: rect.left, top: rect.top }));
+            });
+        })();
+
+        menuContainer.addEventListener('wheel', (e) => {
+            if (!menuVisible) return;
+            e.preventDefault();
+            moveSelection(e.deltaY > 0 ? 1 : -1);
+        }, { passive: false });
+
+        window.addEventListener('keydown', (e) => {
+            if (listeningForKeybind) {
+                e.preventDefault();
+                toggleKeyCode = e.code;
+                listeningForKeybind = false;
+                const settingsOpt = MENU_TREE.settings.tabs[0].options.find((o) => o.id === 'menu_keybind');
+                if (settingsOpt) settingsOpt.button.label = e.key === ' ' ? 'Space' : e.key;
+                document.getElementById('toggle-key-label').textContent = e.key === ' ' ? 'Space' : e.key;
+                loadMenuNode('settings', 0);
+                showNotification('Keybind Saved', `Menu toggle bound to [${e.key}]`, 2200);
+                return;
+            }
+
+            if (e.code === toggleKeyCode) {
+                e.preventDefault();
+                toggleMenuVisibility();
+                return;
+            }
+
+            if (!menuVisible) return;
+
+            switch (e.key) {
+                case 'ArrowUp':
+                    e.preventDefault();
+                    moveSelection(-1);
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    moveSelection(1);
+                    break;
+                case 'ArrowLeft': {
+                    e.preventDefault();
+                    const opt = menuConfig[currentSelectionIndex];
+                    if (opt?.range) setRangeValue(currentSelectionIndex, opt.range.value - opt.range.step);
+                    else if (opt?.slider) stepSlider(currentSelectionIndex, -1);
+                    break;
+                }
+                case 'ArrowRight': {
+                    e.preventDefault();
+                    const opt = menuConfig[currentSelectionIndex];
+                    if (opt?.range) setRangeValue(currentSelectionIndex, opt.range.value + opt.range.step);
+                    else if (opt?.slider) stepSlider(currentSelectionIndex, 1);
+                    break;
+                }
+                case 'q':
+                case 'Q':
+                    e.preventDefault();
+                    switchTab(currentTabIndex - 1);
+                    break;
+                case 'e':
+                case 'E':
+                case 'Tab':
+                    e.preventDefault();
+                    switchTab(currentTabIndex + 1);
+                    break;
+                case 'Enter':
+                    e.preventDefault();
+                    activateCurrentItem();
+                    break;
+                case 'Backspace':
+                case 'Escape':
+                    e.preventDefault();
+                    goBackMenu();
+                    break;
+            }
+        });
+
+        window.showMenu = () => toggleMenuVisibility(true);
+        window.hideMenu = () => toggleMenuVisibility(false);
+        window.updateMenuBanner = function(data) {
+            if (!data) return;
+            if (data.banner) {
+                document.getElementById('banner-image').src = data.banner;
+                document.getElementById('footer-banner-img').src = data.banner;
+            }
+        };
+        window.updateMenuFooter = function(data) {
+            if (!data) return;
+            if (data.text !== undefined) footerText.textContent = data.text;
+            if (data.banner) document.getElementById('footer-banner-img').src = data.banner;
+        };
+        window.updateMenuColors = function(colors) {
+            if (!colors) return;
+            if (colors.mainColor) {
+                const rgb = hexToRgb(colors.mainColor);
+                document.documentElement.style.setProperty('--main-color', colors.mainColor);
+                document.documentElement.style.setProperty('--main-rgb', `${rgb.r}, ${rgb.g}, ${rgb.b}`);
+            }
+            if (colors.backColor) {
+                const rgb = hexToRgb(colors.backColor);
+                document.documentElement.style.setProperty('--back-color', colors.backColor);
+                document.documentElement.style.setProperty('--back-rgb', `${rgb.r}, ${rgb.g}, ${rgb.b}`);
+            }
+        };
+
+        loadMenuNode('root', 0);
+    </script>
+</body>
+</html>
